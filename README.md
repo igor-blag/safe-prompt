@@ -1,77 +1,94 @@
-# Safe Prompt / Безопасный промт
+# Безопасный промт / Safe Prompt
 
-Client-side tool for masking personal data (PII) before sending prompts to LLMs, and restoring original values in LLM responses.
+Инструмент для маскировки персональных данных в промтах перед отправкой в ChatGPT, Claude и другие LLM. Работает полностью в браузере — ваши данные никуда не отправляются.
 
-Клиентский инструмент для маскировки персональных данных перед отправкой промтов в LLM и восстановления оригинальных значений в ответах.
+## Зачем это нужно
 
-## How it works / Как это работает
+Вы хотите попросить LLM проверить договор, письмо или резюме, но в тексте — реальные имена, телефоны, адреса. **Безопасный промт** заменяет персональные данные на токены (`[Name 1]`, `[Phone 1]`, ...), а после получения ответа от LLM — подставляет оригиналы обратно.
 
-**Masking tab / Вкладка маскировки:**
-1. Paste or type text containing personal data
-2. Click on words or select phrases — they get replaced with tokens like `[Name 1]`, `[Phone 1]`
-3. Use auto-detect to find PII patterns (names, phones, emails, addresses, IDs)
-4. Copy the masked text and send it to any LLM
+## Как пользоваться
 
-**Unmasking tab / Вкладка демаскировки:**
-1. Paste the LLM response containing tokens
-2. Tokens are automatically replaced with original values
-3. Tables show which tokens were used, unused, or unknown
+### Шаг 1. Маскировка
 
-## Features / Возможности
+1. Откройте `safe-prompt.html` в браузере (или [попробуйте онлайн](https://igor-blag.github.io/safe-prompt/safe-prompt.html))
+2. Вставьте текст с персональными данными в редактор
+3. Нажмите **Найти** — программа автоматически обнаружит ФИО, телефоны, email, адреса, номера документов
+4. Нажмите **Применить** — найденные данные заменятся на токены
+5. Можно кликнуть по любому слову вручную — оно тоже станет токеном
+6. Нажмите **Копировать** и отправьте замаскированный текст в LLM
 
-- **6 PII categories**: Name, Phone, Email, Address, ID, Other
-- **Auto-detection**: regex-based phone/email/ID detection + contextual Russian name detection (mid-sentence capitalized words, patronymics, initials, address markers, chaining)
-- **Click-to-tokenize**: single click on a word replaces it and all identical occurrences
-- **Selection tokenize**: select a phrase and click a category button
-- **HTML paste support**: preserves tables, lists, and formatting from clipboard
-- **Undo**: Ctrl+Z with up to 50 levels
-- **Bilingual UI**: Russian / English
-- **Fully client-side**: no server, no data leaves your browser
-- **localStorage persistence**: dictionary survives page reloads
+### Шаг 2. Демаскировка
 
-## Quick start / Быстрый старт
+1. Получите ответ от LLM (он будет содержать токены `[Name 1]`, `[Phone 1]` и т.д.)
+2. Переключитесь на вкладку **Демаскировка**
+3. Вставьте ответ — токены автоматически заменятся на оригиналы
+4. В таблицах справа видно: какие токены использованы, какие нет, есть ли неизвестные
 
-**Single file (no server needed):**
+### Пример
 
-Open `safe-prompt.html` in any browser — everything is bundled in one file.
+**Исходный текст:**
+> Уважаемый Иван Петрович, ваш заказ доставлен по адресу ул. Ленина 5. Звоните: +7 999 123-45-67.
 
-**Development version:**
+**После маскировки:**
+> Уважаемый [Name 1] [Name 2], ваш заказ доставлен по адресу [Address 1] 5. Звоните: [Phone 1].
 
-Open `index.html` in a browser, or serve with any static server:
+**Ответ LLM → после демаскировки:**
+> Уважаемый Иван Петрович, подтверждаем доставку по адресу ул. Ленина 5.
+
+## Возможности
+
+- **6 категорий**: Имя, Телефон, Email, Адрес, Документ, Другое
+- **Авто-обнаружение**: телефоны, email, паспорта, ИНН, СНИЛС, даты, ФИО (инициалы, отчества, имена в середине предложения), адреса
+- **Клик по слову** — мгновенная замена этого слова и всех его вхождений
+- **Выделение фразы** — замена произвольного фрагмента
+- **Вставка HTML** — таблицы, списки и форматирование сохраняются
+- **Отмена** (Ctrl+Z) — до 50 уровней
+- **Русский / English** интерфейс
+- **Полностью в браузере** — без сервера, данные не покидают ваш компьютер
+- **Словарь сохраняется** между перезагрузками страницы
+
+## Запуск
+
+**Простой способ** — скачайте файл `safe-prompt.html` и откройте в браузере. Всё работает из одного файла, без установки.
+
+**Для разработки** — откройте `index.html` или запустите локальный сервер:
 
 ```bash
 python3 -m http.server 8000
-# open http://localhost:8000
 ```
 
-## Build / Сборка
+## Сборка
 
-To regenerate the single-file version after editing source files:
+После редактирования исходников пересоберите однофайловую версию:
 
 ```bash
 ./build.sh
 ```
 
-This inlines all CSS and JS into `safe-prompt.html`.
+Скрипт инлайнит CSS и JS в `safe-prompt.html`.
 
-## Project structure / Структура проекта
+## Структура проекта
 
 ```
-├── index.html           # Main HTML (modular, loads separate JS files)
-├── safe-prompt.html     # Single-file build (all CSS + JS inlined)
-├── build.sh             # Build script for single-file version
+├── index.html           # HTML (модульная версия, отдельные JS-файлы)
+├── safe-prompt.html     # Однофайловая сборка (CSS + JS внутри)
+├── build.sh             # Скрипт сборки
 ├── css/
-│   └── style.css        # All styles
+│   └── style.css        # Стили
 └── js/
-    ├── tokenizer.js     # Data model: categories, token store, localStorage
-    ├── i18n.js          # Localization (RU/EN)
-    ├── detector.js      # Auto-detection: regex patterns + contextual heuristics
-    ├── editor.js        # Masking editor: click/select tokenization, paste, undo
-    ├── unmask.js        # Unmasking editor: token replacement, HTML sanitization
-    ├── clipboard.js     # Copy interception
-    └── app.js           # App entry point: UI wiring, tables, toasts
+    ├── tokenizer.js     # Модель данных: категории, хранилище токенов
+    ├── i18n.js          # Локализация (RU/EN)
+    ├── detector.js      # Авто-обнаружение: регулярки + контекстные эвристики
+    ├── editor.js        # Редактор маскировки: клик, выделение, вставка, отмена
+    ├── unmask.js        # Редактор демаскировки: замена токенов, санитизация HTML
+    ├── clipboard.js     # Перехват копирования
+    └── app.js           # Точка входа: UI, таблицы, уведомления
 ```
 
-## License / Лицензия
+---
+
+*English speakers: this is a client-side PII masking tool for LLM prompts. Open `safe-prompt.html` in a browser — no server required. All data stays local. See the interface language toggle (EN/RU) in the top-right corner.*
+
+## Лицензия / License
 
 MIT
