@@ -1,0 +1,2815 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Безопасный промт</title>
+  <style>
+/* ========================================
+   PII Tokenizer — Retro Theme
+   ======================================== */
+
+/* --- CSS Custom Properties --- */
+:root {
+  /* Background layers — teal base */
+  --bg-darkest:    #0d1b1e;
+  --bg-dark:       #122529;
+  --bg-medium:     #1a3a40;
+  --bg-elevated:   #152e33;
+
+  /* Category accent colors — teal & orange palette */
+  --color-name:    #ff8c42;
+  --color-phone:   #e6b450;
+  --color-email:   #4ecdc4;
+  --color-address: #7bc67e;
+  --color-id:      #c490d1;
+  --color-other:   #f7d060;
+
+  /* Text */
+  --text-primary:  #d4e4e0;
+  --text-secondary:#7a9e97;
+  --text-bright:   #f0f7f4;
+  --text-dim:      #3d5c56;
+
+  /* Borders and effects */
+  --border-color:  #264040;
+  --border-light:  #365555;
+
+  /* Fonts — system monospace stack */
+  --font-mono: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'Consolas', 'Monaco', monospace;
+  --font-ui:   'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'Consolas', 'Monaco', monospace;
+}
+
+/* --- Reset & Base --- */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-ui);
+  font-size: 15px;
+  background-color: var(--bg-darkest);
+  color: var(--text-primary);
+  line-height: 1.5;
+  min-height: 100vh;
+}
+
+/* --- App Container --- */
+.app-container {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0.75rem 1rem;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Subtle scanline overlay */
+.app-container::after {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.04) 0px,
+    rgba(0, 0, 0, 0.04) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  z-index: 9999;
+}
+
+/* --- Header --- */
+.app-header {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 2px solid var(--border-color);
+  margin-bottom: 0.75rem;
+}
+
+.app-header h1 {
+  font-family: var(--font-mono);
+  font-size: 2rem;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--color-name);
+  text-shadow: 0 0 10px rgba(255, 140, 66, 0.3);
+}
+
+.app-subtitle {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  letter-spacing: 1px;
+  flex: 1;
+}
+
+.lang-toggle {
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border: 1px solid var(--border-light);
+  border-radius: 3px;
+  background: var(--bg-dark);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.lang-toggle:hover {
+  color: var(--color-email);
+  border-color: var(--color-email);
+}
+
+/* --- Main Layout --- */
+.app-main {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 1rem;
+  flex: 1;
+  min-height: 0;
+}
+
+/* --- Left Panel --- */
+.left-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+}
+
+/* --- Toolbar --- */
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: 4px 4px 0 0;
+}
+
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.toolbar-label {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-right: 0.25rem;
+}
+
+.toolbar-separator {
+  width: 1px;
+  height: 24px;
+  background: var(--border-color);
+  margin: 0 0.25rem;
+}
+
+/* Category Buttons */
+.cat-btn {
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  padding: 4px 10px;
+  border: 2px solid var(--border-color);
+  border-radius: 3px;
+  background: var(--bg-dark);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.cat-btn:hover {
+  border-color: var(--text-secondary);
+  background: var(--bg-medium);
+}
+
+.cat-btn.active {
+  border-color: currentColor;
+  font-weight: 600;
+}
+
+.cat-btn[data-category="name"].active    { color: var(--color-name);    box-shadow: 0 0 6px rgba(255,140,66,0.3); }
+.cat-btn[data-category="phone"].active   { color: var(--color-phone);   box-shadow: 0 0 6px rgba(230,180,80,0.3); }
+.cat-btn[data-category="email"].active   { color: var(--color-email);   box-shadow: 0 0 6px rgba(78,205,196,0.3); }
+.cat-btn[data-category="address"].active { color: var(--color-address); box-shadow: 0 0 6px rgba(123,198,126,0.3); }
+.cat-btn[data-category="id"].active      { color: var(--color-id);      box-shadow: 0 0 6px rgba(196,144,209,0.3); }
+.cat-btn[data-category="other"].active   { color: var(--color-other);   box-shadow: 0 0 6px rgba(247,208,96,0.3); }
+
+/* Action Buttons */
+.action-btn {
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  padding: 4px 10px;
+  border: 2px solid var(--border-color);
+  border-radius: 3px;
+  background: var(--bg-dark);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.action-btn:hover:not(:disabled) {
+  border-color: var(--text-secondary);
+  background: var(--bg-medium);
+}
+
+.action-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.action-btn.btn-danger:hover:not(:disabled) {
+  border-color: var(--color-name);
+  color: var(--color-name);
+}
+
+/* --- Tabs --- */
+.tab-bar {
+  display: flex;
+  gap: 0;
+  margin-top: 0;
+}
+
+.tab {
+  flex: 1;
+  padding: 8px 16px;
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  background: var(--bg-dark);
+  border: 1px solid var(--border-color);
+  border-bottom: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 1px;
+}
+
+.tab:first-child { border-radius: 0; }
+.tab:last-child  { border-radius: 0; }
+
+.tab.active {
+  background: var(--bg-medium);
+  color: var(--text-bright);
+  border-color: var(--border-light);
+  border-bottom: 1px solid var(--bg-medium);
+  z-index: 1;
+  position: relative;
+}
+
+.tab:hover:not(.active) {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+/* Clear tab button (trash icon in tab bar) */
+.btn-clear-tab {
+  margin-left: auto;
+  padding: 4px 10px;
+  font-size: 1rem;
+  background: var(--bg-dark);
+  border: 1px solid var(--border-color);
+  border-bottom: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+  line-height: 1;
+}
+
+.btn-clear-tab:hover {
+  color: var(--color-name);
+  border-color: var(--color-name);
+  background: var(--bg-elevated);
+}
+
+/* --- Editor --- */
+.editor-wrapper {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor {
+  flex: 1;
+  background: var(--bg-medium);
+  border: 1px solid var(--border-light);
+  border-top: none;
+  padding: 1rem;
+  min-height: 400px;
+  max-height: calc(100vh - 240px);
+  overflow-y: auto;
+  font-family: var(--font-ui);
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: var(--text-primary);
+  outline: none;
+  /* Subtle scanline texture on editor */
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0, 0, 0, 0.02) 2px,
+    rgba(0, 0, 0, 0.02) 4px
+  );
+}
+
+.editor:focus {
+  border-color: var(--color-email);
+  box-shadow: inset 0 0 15px rgba(78, 205, 196, 0.05);
+}
+
+/* Placeholder */
+.editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--text-dim);
+  font-style: italic;
+  pointer-events: none;
+}
+
+/* Scrollbar styling */
+.editor::-webkit-scrollbar { width: 8px; }
+.editor::-webkit-scrollbar-track { background: var(--bg-dark); }
+.editor::-webkit-scrollbar-thumb {
+  background: var(--border-light);
+  border-radius: 4px;
+}
+.editor::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
+
+/* --- Token Pills --- */
+.pii-token {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+  cursor: default;
+  white-space: nowrap;
+  border: 1px solid;
+  position: relative;
+  transition: box-shadow 0.15s ease, filter 0.15s ease;
+  letter-spacing: 0.5px;
+}
+
+.pii-cat-name {
+  background: rgba(255, 140, 66, 0.15);
+  border-color: rgba(255, 140, 66, 0.5);
+  color: var(--color-name);
+}
+.pii-cat-phone {
+  background: rgba(230, 180, 80, 0.15);
+  border-color: rgba(230, 180, 80, 0.5);
+  color: var(--color-phone);
+}
+.pii-cat-email {
+  background: rgba(78, 205, 196, 0.15);
+  border-color: rgba(78, 205, 196, 0.5);
+  color: var(--color-email);
+}
+.pii-cat-address {
+  background: rgba(123, 198, 126, 0.15);
+  border-color: rgba(123, 198, 126, 0.5);
+  color: var(--color-address);
+}
+.pii-cat-id {
+  background: rgba(196, 144, 209, 0.15);
+  border-color: rgba(196, 144, 209, 0.5);
+  color: var(--color-id);
+}
+.pii-cat-other {
+  background: rgba(247, 208, 96, 0.15);
+  border-color: rgba(247, 208, 96, 0.5);
+  color: var(--color-other);
+}
+
+/* Token highlight on hover */
+.pii-token.highlighted {
+  filter: brightness(1.3);
+}
+.pii-cat-name.highlighted    { box-shadow: 0 0 8px 2px rgba(255,140,66,0.4); }
+.pii-cat-phone.highlighted   { box-shadow: 0 0 8px 2px rgba(230,180,80,0.4); }
+.pii-cat-email.highlighted   { box-shadow: 0 0 8px 2px rgba(78,205,196,0.4); }
+.pii-cat-address.highlighted { box-shadow: 0 0 8px 2px rgba(123,198,126,0.4); }
+.pii-cat-id.highlighted      { box-shadow: 0 0 8px 2px rgba(196,144,209,0.4); }
+.pii-cat-other.highlighted   { box-shadow: 0 0 8px 2px rgba(247,208,96,0.4); }
+
+/* --- Detection Highlights (pre-tokenization) --- */
+mark.detected {
+  background: transparent;
+  border-bottom: 2px dashed;
+  padding: 1px 0;
+  cursor: pointer;
+  color: inherit;
+}
+mark.detected-name    { border-color: var(--color-name); }
+mark.detected-phone   { border-color: var(--color-phone); }
+mark.detected-email   { border-color: var(--color-email); }
+mark.detected-address { border-color: var(--color-address); }
+mark.detected-id      { border-color: var(--color-id); }
+mark.detected-other   { border-color: var(--color-other); }
+
+/* --- Right Panel --- */
+.right-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.table-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: 4px 4px 0 0;
+}
+
+.table-header-second {
+  margin-top: 0.75rem;
+}
+
+.table-header h2 {
+  font-family: var(--font-mono);
+  font-size: 1.2rem;
+  color: var(--text-primary);
+  letter-spacing: 1px;
+}
+
+.mapping-count {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+/* --- Mapping Table --- */
+.mapping-table-container {
+  background: var(--bg-dark);
+  border: 1px solid var(--border-color);
+  border-top: none;
+  overflow-y: auto;
+  flex: 1;
+  max-height: calc(100vh - 200px);
+}
+
+.mapping-table-container table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.mapping-table-container thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.mapping-table-container th {
+  background: var(--bg-elevated);
+  padding: 6px 10px;
+  text-align: left;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-secondary);
+  border-bottom: 2px solid var(--border-color);
+}
+
+.mapping-table-container td {
+  padding: 5px 10px;
+  border-bottom: 1px solid rgba(42, 42, 90, 0.5);
+  vertical-align: middle;
+}
+
+.mapping-table-container tbody tr {
+  transition: background 0.1s;
+}
+
+.mapping-table-container tbody tr:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+/* Table row highlight */
+.mapping-table-container tbody tr.highlighted {
+  background: rgba(78, 205, 196, 0.08);
+}
+.mapping-table-container tbody tr.row-name.highlighted    { box-shadow: inset 3px 0 0 var(--color-name); }
+.mapping-table-container tbody tr.row-phone.highlighted   { box-shadow: inset 3px 0 0 var(--color-phone); }
+.mapping-table-container tbody tr.row-email.highlighted   { box-shadow: inset 3px 0 0 var(--color-email); }
+.mapping-table-container tbody tr.row-address.highlighted { box-shadow: inset 3px 0 0 var(--color-address); }
+.mapping-table-container tbody tr.row-id.highlighted      { box-shadow: inset 3px 0 0 var(--color-id); }
+.mapping-table-container tbody tr.row-other.highlighted   { box-shadow: inset 3px 0 0 var(--color-other); }
+
+.col-emoji { width: 32px; text-align: center; font-size: 1.1em; }
+.col-token {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.col-original {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.col-actions { width: 36px; text-align: center; }
+
+.btn-delete {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 0.9rem;
+  opacity: 0.4;
+  transition: opacity 0.15s;
+  padding: 2px;
+}
+.btn-delete:hover { opacity: 1; }
+
+/* Unresolved tokens in unmask table */
+.mapping-table-container tbody tr.unresolved td {
+  opacity: 0.5;
+  font-style: italic;
+}
+
+/* --- HTML content inside unmask editor (tables, lists) --- */
+.editor table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.5rem 0;
+}
+
+.editor th,
+.editor td {
+  border: 1px solid var(--border-light);
+  padding: 4px 8px;
+  text-align: left;
+  font-size: 0.9rem;
+}
+
+.editor th {
+  background: var(--bg-dark);
+  color: var(--text-bright);
+  font-weight: 600;
+}
+
+.editor tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.editor ul,
+.editor ol {
+  margin: 0.4rem 0 0.4rem 1.5rem;
+}
+
+.editor li {
+  margin-bottom: 0.15rem;
+}
+
+.editor blockquote {
+  border-left: 3px solid var(--border-light);
+  padding-left: 0.75rem;
+  margin: 0.4rem 0;
+  color: var(--text-secondary);
+}
+
+.editor pre {
+  background: var(--bg-dark);
+  border: 1px solid var(--border-color);
+  padding: 0.5rem;
+  border-radius: 3px;
+  overflow-x: auto;
+  margin: 0.4rem 0;
+}
+
+.editor code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.editor hr {
+  border: none;
+  border-top: 1px solid var(--border-color);
+  margin: 0.5rem 0;
+}
+
+/* --- Resolved/Unresolved PII in unmask editor --- */
+.resolved-pii {
+  background: rgba(123, 198, 126, 0.15);
+  border-bottom: 1px solid var(--color-address);
+  padding: 0 2px;
+  transition: box-shadow 0.15s ease;
+}
+
+.resolved-pii.highlighted {
+  box-shadow: 0 0 8px 2px rgba(123, 198, 126, 0.4);
+  filter: brightness(1.3);
+}
+
+.unresolved-pii {
+  background: rgba(255, 140, 66, 0.15);
+  border-bottom: 1px dashed var(--color-name);
+  padding: 0 2px;
+  color: var(--color-name);
+  transition: box-shadow 0.15s ease;
+}
+
+.unresolved-pii.highlighted {
+  box-shadow: 0 0 8px 2px rgba(255, 140, 66, 0.4);
+  filter: brightness(1.3);
+}
+
+/* --- Toast / Feedback --- */
+.toast {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-light);
+  color: var(--text-bright);
+  padding: 8px 20px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  z-index: 10000;
+  opacity: 0;
+  transition: all 0.3s ease;
+  pointer-events: none;
+}
+
+.toast.show {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+}
+
+/* --- Empty table state --- */
+.table-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--text-dim);
+  font-style: italic;
+  font-size: 0.85rem;
+}
+
+/* --- Responsive --- */
+@media (max-width: 900px) {
+  .app-main {
+    grid-template-columns: 1fr;
+  }
+  .right-panel {
+    order: -1;
+  }
+  .mapping-table-container {
+    max-height: 200px;
+  }
+}
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 data-i18n="title">Безопасный промт</h1>
+      <span class="app-subtitle" data-i18n="subtitle">маскировка персональных данных перед отправкой в LLM</span>
+      <button class="lang-toggle" id="btn-lang" title="Switch language">EN</button>
+    </header>
+
+    <main class="app-main">
+      <section class="left-panel">
+        <div class="toolbar">
+          <div class="toolbar-row action-buttons">
+            <button class="action-btn" id="btn-detect" data-i18n="btnDetect">⚡ Найти</button>
+            <button class="action-btn" id="btn-apply" data-i18n="btnApply" disabled>✅ Применить</button>
+            <div class="toolbar-separator"></div>
+            <button class="action-btn" id="btn-copy" data-i18n="btnCopy">📋 Копировать</button>
+            <button class="action-btn" id="btn-undo" data-i18n="btnUndo">↩️ Отменить</button>
+            <button class="action-btn btn-danger" id="btn-new-task" data-i18n="btnNewTask">🆕 Новое</button>
+          </div>
+          <div class="toolbar-row category-buttons">
+            <span class="toolbar-label" data-i18n="typeLabel">Тип:</span>
+            <button class="cat-btn active" data-category="name" data-i18n="catName">👤 Имя</button>
+            <button class="cat-btn" data-category="phone" data-i18n="catPhone">📞 Телефон</button>
+            <button class="cat-btn" data-category="email" data-i18n="catEmail">📧 Email</button>
+            <button class="cat-btn" data-category="address" data-i18n="catAddress">🏠 Адрес</button>
+            <button class="cat-btn" data-category="id" data-i18n="catId">🔢 Документ</button>
+            <button class="cat-btn" data-category="other" data-i18n="catOther">🏷️ Другое</button>
+          </div>
+        </div>
+
+        <div class="tab-bar">
+          <button class="tab active" data-tab="mask" data-i18n="tabMask">🔒 Маскировка</button>
+          <button class="tab" data-tab="unmask" data-i18n="tabUnmask">🔓 Демаскировка</button>
+          <button class="btn-clear-tab" id="btn-clear-tab" title="Очистить редактор">🗑️</button>
+        </div>
+
+        <div class="editor-wrapper">
+          <div id="editor-mask" class="editor" contenteditable="true"
+               data-placeholder-key="placeholderMask"
+               data-placeholder="Вставьте или введите текст с персональными данными. Кликайте по словам или выделяйте фразы для замены на токены..."></div>
+          <div id="editor-unmask" class="editor" contenteditable="true" style="display:none"
+               data-placeholder-key="placeholderUnmask"
+               data-placeholder="Вставьте ответ LLM с токенами [Name 1], [Phone 1] и т.д. для восстановления исходных данных..."></div>
+        </div>
+      </section>
+
+      <section class="right-panel">
+        <!-- Mask tab: single table -->
+        <div id="panel-mask">
+          <div class="table-header">
+            <h2 data-i18n="tableTitle">📑 Словарь</h2>
+            <span class="mapping-count" id="mapping-count">0 записей</span>
+          </div>
+          <div id="table-mask" class="mapping-table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th class="col-emoji"></th>
+                  <th class="col-token" data-i18n="thToken">Токен</th>
+                  <th class="col-original" data-i18n="thOriginal">Оригинал</th>
+                  <th class="col-actions"></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Unmask tab: three tables -->
+        <div id="panel-unmask" style="display:none">
+          <div class="table-header">
+            <h2 data-i18n="tableTitleResolved">✅ Использованные</h2>
+          </div>
+          <div id="table-unmask-resolved" class="mapping-table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th class="col-emoji"></th>
+                  <th class="col-token" data-i18n="thToken">Токен</th>
+                  <th class="col-original" data-i18n="thOriginal">Оригинал</th>
+                  <th class="col-actions"></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="table-header table-header-second">
+            <h2 data-i18n="tableTitleUnused">💤 Не использованные</h2>
+          </div>
+          <div id="table-unmask-unused" class="mapping-table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th class="col-emoji"></th>
+                  <th class="col-token" data-i18n="thToken">Токен</th>
+                  <th class="col-original" data-i18n="thOriginal">Оригинал</th>
+                  <th class="col-actions"></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="table-header table-header-second">
+            <h2 data-i18n="tableTitleUnresolved">❓ Неизвестные</h2>
+          </div>
+          <div id="table-unmask-unresolved" class="mapping-table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th class="col-emoji"></th>
+                  <th class="col-token" data-i18n="thToken">Токен</th>
+                  <th class="col-original" data-i18n="thOriginal">Оригинал</th>
+                  <th class="col-actions"></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+// ========================================
+// TokenStore — core data model for PII mappings
+// ========================================
+(function(app) {
+'use strict';
+
+const CATEGORIES = {
+  name:    { emoji: '👤', label: 'Name',    key: 'name' },
+  phone:   { emoji: '📞', label: 'Phone',   key: 'phone' },
+  email:   { emoji: '📧', label: 'Email',   key: 'email' },
+  address: { emoji: '🏠', label: 'Address', key: 'address' },
+  id:      { emoji: '🔢', label: 'ID',      key: 'id' },
+  other:   { emoji: '🏷️', label: 'Other',   key: 'other' },
+};
+
+const STORAGE_KEY = 'pii-tokenizer-store';
+
+class TokenStore {
+  constructor() {
+    // tokenKey ("Name 1") -> { category, index, original, emoji, tokenKey }
+    this.mappings = new Map();
+    // normalized original text -> tokenKey for O(1) duplicate lookup
+    this.reverseMap = new Map();
+    // per-category counters
+    this.counters = {};
+    for (const key of Object.keys(CATEGORIES)) {
+      this.counters[key] = 0;
+    }
+    this.onChange = null; // callback
+  }
+
+  static normalize(text) {
+    return text.trim().toLowerCase();
+  }
+
+  /**
+   * Add a mapping. Returns tokenKey (e.g. "Name 1").
+   * If the same original text already exists, returns the existing tokenKey.
+   */
+  addMapping(category, originalText) {
+    const normalized = TokenStore.normalize(originalText);
+    if (!normalized) return null;
+
+    // Check if already mapped
+    const existing = this.reverseMap.get(normalized);
+    if (existing) return existing;
+
+    const cat = CATEGORIES[category];
+    if (!cat) return null;
+
+    this.counters[category]++;
+    const index = this.counters[category];
+    const tokenKey = `${cat.label} ${index}`;
+
+    const mapping = {
+      category,
+      index,
+      original: originalText.trim(),
+      emoji: cat.emoji,
+      tokenKey,
+    };
+
+    this.mappings.set(tokenKey, mapping);
+    this.reverseMap.set(normalized, tokenKey);
+    this._fireChange();
+    return tokenKey;
+  }
+
+  /**
+   * Remove a mapping by tokenKey.
+   */
+  removeMapping(tokenKey) {
+    const mapping = this.mappings.get(tokenKey);
+    if (!mapping) return false;
+
+    this.reverseMap.delete(TokenStore.normalize(mapping.original));
+    this.mappings.delete(tokenKey);
+    this._fireChange();
+    return true;
+  }
+
+  getMappingByToken(tokenKey) {
+    return this.mappings.get(tokenKey) || null;
+  }
+
+  getMappingByOriginal(originalText) {
+    const normalized = TokenStore.normalize(originalText);
+    const tokenKey = this.reverseMap.get(normalized);
+    return tokenKey ? this.mappings.get(tokenKey) : null;
+  }
+
+  getTokenKeyByOriginal(originalText) {
+    return this.reverseMap.get(TokenStore.normalize(originalText)) || null;
+  }
+
+  getAllMappings() {
+    return Array.from(this.mappings.values());
+  }
+
+  getCount() {
+    return this.mappings.size;
+  }
+
+  clear() {
+    this.mappings.clear();
+    this.reverseMap.clear();
+    for (const key of Object.keys(CATEGORIES)) {
+      this.counters[key] = 0;
+    }
+    this._fireChange();
+  }
+
+  serialize() {
+    return JSON.stringify({
+      mappings: Array.from(this.mappings.entries()),
+      counters: this.counters,
+    });
+  }
+
+  deserialize(json) {
+    if (!json) return;
+    try {
+      const data = JSON.parse(json);
+      this.mappings.clear();
+      this.reverseMap.clear();
+
+      if (data.counters) {
+        this.counters = { ...this.counters, ...data.counters };
+      }
+
+      if (data.mappings) {
+        for (const [key, mapping] of data.mappings) {
+          this.mappings.set(key, mapping);
+          this.reverseMap.set(TokenStore.normalize(mapping.original), key);
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to deserialize TokenStore:', e);
+    }
+  }
+
+  saveToStorage() {
+    try {
+      localStorage.setItem(STORAGE_KEY, this.serialize());
+    } catch (e) {
+      console.warn('Failed to save to localStorage:', e);
+    }
+  }
+
+  loadFromStorage() {
+    try {
+      const json = localStorage.getItem(STORAGE_KEY);
+      if (json) this.deserialize(json);
+    } catch (e) {
+      console.warn('Failed to load from localStorage:', e);
+    }
+  }
+
+  clearStorage() {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  _fireChange() {
+    if (this.onChange) this.onChange();
+  }
+}
+
+app.CATEGORIES = CATEGORIES;
+app.TokenStore = TokenStore;
+
+})(window.SafePrompt = window.SafePrompt || {});
+
+// ========================================
+// i18n — localization support
+// ========================================
+(function(app) {
+'use strict';
+
+const STORAGE_KEY = 'pii-tokenizer-lang';
+
+const STRINGS = {
+  ru: {
+    title: 'Безопасный промт',
+    subtitle: 'маскировка персональных данных перед отправкой в LLM',
+    typeLabel: 'Тип:',
+    catName: '👤 Имя',
+    catPhone: '📞 Телефон',
+    catEmail: '📧 Email',
+    catAddress: '🏠 Адрес',
+    catId: '🔢 Документ',
+    catOther: '🏷️ Другое',
+    btnDetect: '⚡ Найти',
+    btnApply: '✅ Применить',
+    btnCopy: '📋 Копировать',
+    btnUndo: '↩️ Отменить',
+    btnNewTask: '🆕 Новое',
+    toastNewTask: 'Новое задание',
+    tabMask: '🔒 Маскировка',
+    tabUnmask: '🔓 Демаскировка',
+    placeholderMask: 'Вставьте или введите текст с персональными данными. Кликайте по словам или выделяйте фразы для замены на токены...',
+    placeholderUnmask: 'Вставьте ответ LLM с токенами [Name 1], [Phone 1] и т.д. для восстановления исходных данных...',
+    tableTitle: '📑 Словарь',
+    tableTitleResolved: '✅ Использованные',
+    tableTitleUnused: '💤 Не использованные',
+    tableTitleUnresolved: '❓ Неизвестные',
+    thToken: 'Токен',
+    thOriginal: 'Оригинал',
+    emptyMask: 'Кликайте по словам или выделяйте текст для маскировки ПД',
+    emptyUnmask: 'Вставьте ответ LLM с токенами для демаскировки',
+    allResolved: 'Все токены использованы',
+    allUsed: 'LLM использовала все токены',
+    noMapping: 'нет в словаре',
+    noUnknown: 'Неизвестных токенов нет',
+    entries: (n) => n === 1 ? '1 запись' : `${n} записей`,
+    nUnresolved: (n) => `${n} не найдено`,
+    toastDetected: (n) => `Найдено ${n} совпадений`,
+    toastNoDetect: 'ПД-паттерны не обнаружены',
+    toastApplied: (n) => `Применено ${n} токенов`,
+    toastCopied: 'Скопировано в буфер!',
+    toastNothing: 'Нечего копировать',
+    toastUndone: 'Отменено',
+    toastCleared: 'Очищено',
+    btnDeleteTitle: 'Удалить и вернуть оригинал',
+    confirmNewTask: 'Очистить оба редактора и словарь? Все данные будут потеряны.',
+  },
+  en: {
+    title: 'Safe Prompt',
+    subtitle: 'mask personal data before LLM',
+    typeLabel: 'Type:',
+    catName: '👤 Name',
+    catPhone: '📞 Phone',
+    catEmail: '📧 Email',
+    catAddress: '🏠 Address',
+    catId: '🔢 ID',
+    catOther: '🏷️ Other',
+    btnDetect: '⚡ Detect',
+    btnApply: '✅ Apply',
+    btnCopy: '📋 Copy',
+    btnUndo: '↩️ Undo',
+    btnNewTask: '🆕 New',
+    toastNewTask: 'New task',
+    tabMask: '🔒 Masking',
+    tabUnmask: '🔓 Unmasking',
+    placeholderMask: 'Paste or type text with personal data here. Click on words or select phrases to replace them with tokens...',
+    placeholderUnmask: 'Paste LLM response with [Name 1], [Phone 1] etc. tokens here to restore original data...',
+    tableTitle: '📑 Mappings',
+    tableTitleResolved: '✅ Used',
+    tableTitleUnused: '💤 Unused',
+    tableTitleUnresolved: '❓ Unknown',
+    thToken: 'Token',
+    thOriginal: 'Original',
+    emptyMask: 'Click on words or select text to tokenize PII',
+    emptyUnmask: 'Paste LLM response with tokens to unmask',
+    allResolved: 'All tokens were used',
+    allUsed: 'LLM used all tokens',
+    noMapping: 'not in dictionary',
+    noUnknown: 'No unknown tokens',
+    entries: (n) => n === 1 ? '1 entry' : `${n} entries`,
+    nUnresolved: (n) => `${n} unresolved`,
+    toastDetected: (n) => `Detected ${n} PII item(s)`,
+    toastNoDetect: 'No PII patterns detected',
+    toastApplied: (n) => `Applied ${n} token(s)`,
+    toastCopied: 'Copied to clipboard!',
+    toastNothing: 'Nothing to copy',
+    toastUndone: 'Undone',
+    toastCleared: 'Cleared',
+    btnDeleteTitle: 'Remove and restore original',
+    confirmNewTask: 'Clear both editors and the dictionary? All data will be lost.',
+  },
+};
+
+let currentLang = 'ru';
+
+function initLang() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved && STRINGS[saved]) currentLang = saved;
+  } catch (e) { /* ignore */ }
+}
+
+function getLang() {
+  return currentLang;
+}
+
+function setLang(lang) {
+  if (!STRINGS[lang]) return;
+  currentLang = lang;
+  try { localStorage.setItem(STORAGE_KEY, lang); } catch (e) { /* ignore */ }
+}
+
+function t(key) {
+  return STRINGS[currentLang]?.[key] ?? STRINGS.en[key] ?? key;
+}
+
+app.initLang = initLang;
+app.getLang = getLang;
+app.setLang = setLang;
+app.t = t;
+
+})(window.SafePrompt = window.SafePrompt || {});
+
+// ========================================
+// PIIDetector — auto-detection via regex
+// ========================================
+(function(app) {
+'use strict';
+
+// --- Phase 1: Regex patterns (high confidence) ---
+const PATTERNS = [
+  // Phone: Russian +7/8 and international formats
+  {
+    category: 'phone',
+    patterns: [
+      /(?:\+7|8)[\s-]?\(?\d{3}\)?[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/g,
+      /\+\d{1,3}[\s-]?\(?\d{2,4}\)?[\s-]?\d{3,4}[\s-]?\d{2,4}/g,
+    ],
+  },
+  // Email
+  {
+    category: 'email',
+    patterns: [
+      /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g,
+    ],
+  },
+  // ID: SNILS, passport, INN, dates (longer patterns first)
+  {
+    category: 'id',
+    patterns: [
+      /\d{3}-\d{3}-\d{3}\s?\d{2}/g,           // SNILS: 123-456-789 01
+      /\b\d{2}\s\d{2}\s\d{6}\b/g,              // Passport: 12 34 567890
+      /\b\d{12}\b/g,                             // INN 12-digit
+      /\b\d{10}\b/g,                             // INN 10-digit
+      /\b\d{2}[.\/]\d{2}[.\/]\d{4}\b/g,        // Date: DD.MM.YYYY
+      /\b\d{2}[.\/]\d{2}[.\/]\d{2}\b/g,        // Date: DD.MM.YY
+    ],
+  },
+  // Names: initials patterns only (individual words handled in Phase 2)
+  {
+    category: 'name',
+    patterns: [
+      // Surname А.В. / Surname А. В.
+      /[А-ЯЁ][а-яё]+\s+[А-ЯЁ]\.\s?[А-ЯЁ]\./g,
+      // А.В. Surname / А. В. Surname
+      /[А-ЯЁ]\.\s?[А-ЯЁ]\.\s+[А-ЯЁ][а-яё]+/g,
+      // А. Surname (single initial)
+      /[А-ЯЁ]\.\s+[А-ЯЁ][а-яё]+/g,
+      // Surname А.
+      /[А-ЯЁ][а-яё]+\s+[А-ЯЁ]\./g,
+      // Standalone initials А.В.
+      /[А-ЯЁ]\.\s?[А-ЯЁ]\./g,
+      // Patronymic suffix (standalone or missed by grouping)
+      /\b[А-ЯЁ][а-яё]*(?:ович|евич|овна|евна)[а-яё]{0,2}\b/g,
+    ],
+  },
+];
+
+// --- Phase 2: Contextual constants ---
+
+const TOPONYM_PREPS = new Set(['в', 'на', 'по', 'из']);
+
+const ADDRESS_MARKERS = [
+  'ул\\.', 'улица', 'пр\\.', 'проспект', 'пер\\.', 'переулок',
+  'г\\.', 'город', 'обл\\.', 'область', 'р-н', 'район',
+  'д\\.', 'деревня', 'с\\.', 'село', 'пос\\.', 'поселок',
+];
+
+const ADDRESS_RE = new RegExp(
+  `(?:${ADDRESS_MARKERS.join('|')})\\s+([А-ЯЁ][а-яё]+(?:[\\s-]+[А-ЯЁ][а-яё]+)*)`,
+  'gi'
+);
+
+// Single capitalized word (Cyrillic or Latin)
+const CAP_WORD_CYR = /[А-ЯЁ][а-яё]+/g;
+const CAP_WORD_LAT = /[A-Z][a-z]+/g;
+
+class PIIDetector {
+  constructor(editorEl) {
+    this.editorEl = editorEl;
+  }
+
+  /**
+   * Scan editor text nodes for PII patterns.
+   * Returns array of { category, text, start, end, range }
+   */
+  detect() {
+    // Collect text nodes (skip those inside existing tokens)
+    const textNodes = [];
+    const walker = document.createTreeWalker(
+      this.editorEl, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          if (node.parentElement.closest('.pii-token')) return NodeFilter.FILTER_REJECT;
+          if (node.parentElement.closest('mark.detected')) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      }
+    );
+
+    let node;
+    while ((node = walker.nextNode())) {
+      textNodes.push(node);
+    }
+
+    // Build concatenated text with node offset mapping
+    let fullText = '';
+    const nodeMap = [];
+    for (const tn of textNodes) {
+      nodeMap.push({ node: tn, startOffset: fullText.length });
+      fullText += tn.textContent;
+    }
+
+    const claimed = []; // [start, end] ranges already matched
+    const results = [];
+
+    // ── Phase 1: Regex patterns ──
+    for (const patDef of PATTERNS) {
+      for (const regex of patDef.patterns) {
+        regex.lastIndex = 0;
+        let match;
+        while ((match = regex.exec(fullText)) !== null) {
+          const start = match.index;
+          const end = start + match[0].length;
+
+          if (this._overlaps(claimed, start, end)) continue;
+
+          const range = this._offsetToRange(nodeMap, start, end);
+          if (range) {
+            claimed.push([start, end]);
+            results.push({
+              category: patDef.category,
+              text: match[0],
+              range,
+              start,
+              end,
+            });
+          }
+        }
+      }
+    }
+
+    // ── Phase 2: Contextual detection ──
+    this._detectAddresses(fullText, claimed, results, nodeMap);
+    this._detectMidSentenceNames(fullText, claimed, results, nodeMap);
+    this._chainDetections(fullText, claimed, results, nodeMap);
+
+    return results;
+  }
+
+  // --- Phase 2a: Address markers → category 'address' ---
+
+  _detectAddresses(fullText, claimed, results, nodeMap) {
+    const regex = new RegExp(ADDRESS_RE.source, ADDRESS_RE.flags);
+    let match;
+    while ((match = regex.exec(fullText)) !== null) {
+      const start = match.index;
+      const end = start + match[0].length;
+
+      if (this._overlaps(claimed, start, end)) continue;
+
+      const range = this._offsetToRange(nodeMap, start, end);
+      if (range) {
+        claimed.push([start, end]);
+        results.push({
+          category: 'address',
+          text: match[0],
+          range,
+          start,
+          end,
+        });
+      }
+    }
+  }
+
+  // --- Phase 2b: Mid-sentence capitalized words → category 'name' ---
+
+  _detectMidSentenceNames(fullText, claimed, results, nodeMap) {
+    // Cyrillic words
+    this._scanCapWords(CAP_WORD_CYR, fullText, claimed, results, nodeMap);
+    // Latin words
+    this._scanCapWords(CAP_WORD_LAT, fullText, claimed, results, nodeMap);
+  }
+
+  _scanCapWords(pattern, fullText, claimed, results, nodeMap) {
+    const regex = new RegExp(pattern.source, pattern.flags);
+    let match;
+    while ((match = regex.exec(fullText)) !== null) {
+      const start = match.index;
+      const end = start + match[0].length;
+
+      if (this._overlaps(claimed, start, end)) continue;
+      if (!this._isMidSentence(fullText, start)) continue;
+      if (this._afterToponymPrep(fullText, start)) continue;
+
+      const range = this._offsetToRange(nodeMap, start, end);
+      if (range) {
+        claimed.push([start, end]);
+        results.push({
+          category: 'name',
+          text: match[0],
+          range,
+          start,
+          end,
+        });
+      }
+    }
+  }
+
+  /**
+   * Check if position is mid-sentence (not after sentence terminator or at text start).
+   */
+  _isMidSentence(fullText, pos) {
+    let i = pos - 1;
+    // Skip whitespace backwards
+    while (i >= 0 && /\s/.test(fullText[i])) i--;
+    if (i < 0) return false; // start of text
+    return !'.!?\n'.includes(fullText[i]);
+  }
+
+  /**
+   * Check if the word immediately preceding position is a toponym preposition.
+   */
+  _afterToponymPrep(fullText, pos) {
+    let i = pos - 1;
+    while (i >= 0 && fullText[i] === ' ') i--;
+    if (i < 0) return false;
+    const end = i + 1;
+    while (i >= 0 && /[а-яёА-ЯЁ]/.test(fullText[i])) i--;
+    const word = fullText.substring(i + 1, end).toLowerCase();
+    return TOPONYM_PREPS.has(word);
+  }
+
+  // --- Phase 2c: Chain adjacent capitalized words (bidirectional) ---
+
+  _chainDetections(fullText, claimed, results, nodeMap) {
+    const capWord = /[А-ЯЁ][а-яё]+|[A-Z][a-z]+/g;
+    let changed = true;
+
+    while (changed) {
+      changed = false;
+
+      for (const result of results) {
+        if (result.category !== 'name' && result.category !== 'address') continue;
+
+        // Forward: look for capitalized word right after this result
+        let fwdPos = result.end;
+        while (fwdPos < fullText.length && fullText[fwdPos] === ' ') fwdPos++;
+
+        if (fwdPos < fullText.length) {
+          capWord.lastIndex = fwdPos;
+          const fwd = capWord.exec(fullText);
+          if (fwd && fwd.index === fwdPos && !this._overlaps(claimed, fwd.index, fwd.index + fwd[0].length)) {
+            const s = fwd.index;
+            const e = s + fwd[0].length;
+            const range = this._offsetToRange(nodeMap, s, e);
+            if (range) {
+              claimed.push([s, e]);
+              results.push({
+                category: result.category,
+                text: fwd[0],
+                range,
+                start: s,
+                end: e,
+              });
+              changed = true;
+            }
+          }
+        }
+
+        // Backward: look for capitalized word right before this result
+        let bwdEnd = result.start;
+        while (bwdEnd > 0 && fullText[bwdEnd - 1] === ' ') bwdEnd--;
+
+        if (bwdEnd > 0) {
+          // Find word ending at bwdEnd
+          let bwdStart = bwdEnd;
+          while (bwdStart > 0 && /[а-яёА-ЯЁa-zA-Z]/.test(fullText[bwdStart - 1])) bwdStart--;
+
+          const word = fullText.substring(bwdStart, bwdEnd);
+          if (word.length > 0 && /^[А-ЯЁA-Z]/.test(word) && !this._overlaps(claimed, bwdStart, bwdEnd)) {
+            const range = this._offsetToRange(nodeMap, bwdStart, bwdEnd);
+            if (range) {
+              claimed.push([bwdStart, bwdEnd]);
+              results.push({
+                category: result.category,
+                text: word,
+                range,
+                start: bwdStart,
+                end: bwdEnd,
+              });
+              changed = true;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Wrap detected items in <mark> elements for visual highlighting.
+   */
+  highlightDetected(results) {
+    // Process in reverse document order to preserve earlier ranges
+    const sorted = [...results].sort((a, b) => b.start - a.start);
+
+    for (const item of sorted) {
+      const mark = document.createElement('mark');
+      mark.className = `detected detected-${item.category}`;
+      mark.dataset.detectedCategory = item.category;
+
+      try {
+        item.range.surroundContents(mark);
+      } catch (e) {
+        // Fallback if range crosses element boundaries
+        try {
+          mark.appendChild(item.range.extractContents());
+          item.range.insertNode(mark);
+        } catch (e2) {
+          // Skip this match if DOM manipulation fails
+          continue;
+        }
+      }
+    }
+
+    return sorted.length;
+  }
+
+  /**
+   * Remove all detection highlights (unwrap <mark> tags).
+   */
+  clearHighlights() {
+    const marks = this.editorEl.querySelectorAll('mark.detected');
+    marks.forEach(mark => {
+      const parent = mark.parentNode;
+      while (mark.firstChild) {
+        parent.insertBefore(mark.firstChild, mark);
+      }
+      mark.remove();
+    });
+    // Normalize text nodes that were split
+    this.editorEl.normalize();
+  }
+
+  /**
+   * Check if a range [start, end) overlaps with any claimed range.
+   */
+  _overlaps(claimed, start, end) {
+    return claimed.some(([s, e]) =>
+      (start < e && end > s)
+    );
+  }
+
+  /**
+   * Map a character offset range [start, end) in concatenated text
+   * back to a DOM Range across the text nodes.
+   */
+  _offsetToRange(nodeMap, start, end) {
+    let startNode = null, startOff = 0;
+    let endNode = null, endOff = 0;
+
+    for (let i = 0; i < nodeMap.length; i++) {
+      const { node, startOffset } = nodeMap[i];
+      const nodeEnd = startOffset + node.textContent.length;
+
+      if (!startNode && start < nodeEnd) {
+        startNode = node;
+        startOff = start - startOffset;
+      }
+      if (!endNode && end <= nodeEnd) {
+        endNode = node;
+        endOff = end - startOffset;
+      }
+
+      if (startNode && endNode) break;
+    }
+
+    if (!startNode || !endNode) return null;
+
+    try {
+      const range = document.createRange();
+      range.setStart(startNode, startOff);
+      range.setEnd(endNode, endOff);
+      return range;
+    } catch (e) {
+      return null;
+    }
+  }
+}
+
+app.PIIDetector = PIIDetector;
+
+})(window.SafePrompt = window.SafePrompt || {});
+
+// ========================================
+// EditorController — contenteditable management
+// ========================================
+(function(app) {
+'use strict';
+
+var CATEGORIES = app.CATEGORIES;
+
+const ALLOWED_TAGS = new Set([
+  'B', 'STRONG', 'I', 'EM', 'U', 'S', 'DEL', 'BR', 'P', 'DIV',
+  'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD', 'CAPTION',
+  'UL', 'OL', 'LI', 'BLOCKQUOTE', 'PRE', 'CODE', 'HR',
+]);
+const MAX_UNDO = 50;
+
+class EditorController {
+  constructor(editorEl, tokenStore) {
+    this.editorEl = editorEl;
+    this.tokenStore = tokenStore;
+    this.activeCategory = 'name';
+    this.undoStack = [];
+    this.onUpdate = null; // callback for table re-render
+    this._setupPaste();
+    this._setupClick();
+    this._setupHover();
+    this._setupKeyboard();
+  }
+
+  // --- Paste Sanitization ---
+
+  _setupPaste() {
+    this.editorEl.addEventListener('paste', (e) => {
+      e.preventDefault();
+      const html = e.clipboardData.getData('text/html');
+      const text = e.clipboardData.getData('text/plain');
+
+      this.pushUndo();
+
+      let content;
+      if (html) {
+        content = this._sanitizeHTML(html);
+      } else {
+        content = this._plainTextToFragment(text);
+      }
+
+      const sel = window.getSelection();
+      if (sel.rangeCount) {
+        const range = sel.getRangeAt(0);
+        range.deleteContents();
+        range.insertNode(content);
+        // Move cursor to end
+        range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+
+      this._fireUpdate();
+    });
+  }
+
+  _sanitizeHTML(html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const fragment = document.createDocumentFragment();
+    this._walkAndClean(doc.body, fragment);
+    return fragment;
+  }
+
+  _walkAndClean(source, target) {
+    for (const child of source.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        target.appendChild(document.createTextNode(child.textContent));
+      } else if (child.nodeType === Node.ELEMENT_NODE) {
+        if (ALLOWED_TAGS.has(child.tagName)) {
+          let el;
+          if (child.tagName === 'DIV') {
+            el = document.createElement('p');
+          } else {
+            el = document.createElement(child.tagName.toLowerCase());
+          }
+          // Strip all attributes
+          target.appendChild(el);
+          this._walkAndClean(child, el);
+        } else {
+          // Unwrap: keep children, drop tag
+          this._walkAndClean(child, target);
+        }
+      }
+    }
+  }
+
+  _plainTextToFragment(text) {
+    const fragment = document.createDocumentFragment();
+    const lines = text.split('\n');
+    lines.forEach((line, i) => {
+      if (i > 0) fragment.appendChild(document.createElement('br'));
+      if (line) fragment.appendChild(document.createTextNode(line));
+    });
+    return fragment;
+  }
+
+  // --- Click-to-Tokenize ---
+
+  _setupClick() {
+    // Single click on a word — tokenize it
+    this.editorEl.addEventListener('click', (e) => {
+      const sel = window.getSelection();
+
+      // If there's a non-collapsed selection (drag or double-click), don't auto-tokenize
+      if (!sel.isCollapsed) return;
+
+      // If clicked on existing token, just highlight
+      const tokenSpan = e.target.closest('.pii-token');
+      if (tokenSpan) {
+        this.highlightToken(tokenSpan.dataset.token);
+        return;
+      }
+
+      // If clicked on a detection mark, tokenize the whole mark + all occurrences
+      const detectedMark = e.target.closest('mark.detected');
+      if (detectedMark) {
+        const category = detectedMark.dataset.detectedCategory || this.activeCategory;
+        this.pushUndo();
+        const text = detectedMark.textContent.trim();
+        if (text.length >= 2) {
+          const tokenKey = this.tokenStore.addMapping(category, text);
+          if (tokenKey) {
+            const span = this.createTokenSpan(tokenKey);
+            const zwsBefore = document.createTextNode('\u200B');
+            const zwsAfter = document.createTextNode('\u200B');
+            detectedMark.replaceWith(zwsBefore, span, zwsAfter);
+            this._replaceAllOccurrences(tokenKey, text);
+            this._fireUpdate();
+          }
+        }
+        return;
+      }
+
+      // Find word at cursor
+      if (sel.rangeCount === 0) return;
+      const range = sel.getRangeAt(0);
+      if (range.startContainer.nodeType !== Node.TEXT_NODE) return;
+
+      const wordRange = this._getWordRangeAtOffset(range.startContainer, range.startOffset);
+      if (!wordRange) return;
+
+      const word = wordRange.toString().trim();
+      if (word.length < 2) return;
+
+      this.tokenizeRange(wordRange, this.activeCategory);
+    });
+
+    // Double-click selects a word — tokenize it immediately
+    this.editorEl.addEventListener('dblclick', (e) => {
+      if (e.target.closest('.pii-token')) return;
+      if (e.target.closest('mark.detected')) return;
+
+      const sel = window.getSelection();
+      if (sel.isCollapsed || sel.rangeCount === 0) return;
+
+      const text = sel.toString().trim();
+      if (text.length < 2) return;
+
+      this.tokenizeRange(sel.getRangeAt(0), this.activeCategory);
+    });
+  }
+
+  _getWordRangeAtOffset(textNode, offset) {
+    const text = textNode.textContent;
+    if (!text) return null;
+
+    let start = offset;
+    let end = offset;
+
+    // Walk left while character is a letter, number, apostrophe or hyphen (Unicode-aware)
+    const wordChar = /[\p{L}\p{N}'\-]/u;
+    while (start > 0 && wordChar.test(text[start - 1])) start--;
+    while (end < text.length && wordChar.test(text[end])) end++;
+
+    if (start === end) return null;
+
+    const range = document.createRange();
+    range.setStart(textNode, start);
+    range.setEnd(textNode, end);
+    return range;
+  }
+
+  // --- Tokenization ---
+
+  tokenizeSelection() {
+    const sel = window.getSelection();
+    if (sel.isCollapsed || !this.editorEl.contains(sel.anchorNode)) return false;
+
+    const text = sel.toString().trim();
+    if (!text) return false;
+
+    this.tokenizeRange(sel.getRangeAt(0), this.activeCategory);
+    return true;
+  }
+
+  tokenizeRange(range, category) {
+    const text = range.toString().trim();
+    if (!text) return;
+
+    this.pushUndo();
+    const tokenKey = this.tokenStore.addMapping(category, text);
+    if (!tokenKey) return;
+
+    this._insertTokenAtRange(range, tokenKey);
+    this._replaceAllOccurrences(tokenKey, text);
+    this._fireUpdate();
+  }
+
+  /**
+   * Replace all remaining occurrences of `text` in the editor with the token.
+   * Scans text nodes, skipping existing tokens and marks.
+   */
+  _replaceAllOccurrences(tokenKey, text) {
+    const wordChar = /[\p{L}\p{N}'\-]/u;
+    let replaced = true;
+
+    while (replaced) {
+      replaced = false;
+      const walker = document.createTreeWalker(
+        this.editorEl, NodeFilter.SHOW_TEXT, {
+          acceptNode(node) {
+            if (node.parentElement.closest('.pii-token')) return NodeFilter.FILTER_REJECT;
+            if (node.parentElement.closest('mark.detected')) return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_ACCEPT;
+          }
+        }
+      );
+
+      let node;
+      while ((node = walker.nextNode())) {
+        const content = node.textContent;
+        const idx = content.indexOf(text);
+        if (idx === -1) continue;
+
+        // Check word boundaries
+        const before = idx > 0 ? content[idx - 1] : '';
+        const after = idx + text.length < content.length ? content[idx + text.length] : '';
+        if ((before && wordChar.test(before)) || (after && wordChar.test(after))) continue;
+
+        const range = document.createRange();
+        range.setStart(node, idx);
+        range.setEnd(node, idx + text.length);
+
+        const span = this.createTokenSpan(tokenKey);
+        const zwsBefore = document.createTextNode('\u200B');
+        const zwsAfter = document.createTextNode('\u200B');
+
+        range.deleteContents();
+        range.insertNode(zwsAfter);
+        range.insertNode(span);
+        range.insertNode(zwsBefore);
+
+        replaced = true;
+        break; // restart scan after DOM mutation
+      }
+    }
+  }
+
+  _insertTokenAtRange(range, tokenKey) {
+    const span = this.createTokenSpan(tokenKey);
+    const zwsBefore = document.createTextNode('\u200B');
+    const zwsAfter = document.createTextNode('\u200B');
+
+    range.deleteContents();
+    range.insertNode(zwsAfter);
+    range.insertNode(span);
+    range.insertNode(zwsBefore);
+
+    // Position cursor after token
+    const newRange = document.createRange();
+    newRange.setStartAfter(zwsAfter);
+    newRange.collapse(true);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(newRange);
+  }
+
+  createTokenSpan(tokenKey) {
+    const mapping = this.tokenStore.getMappingByToken(tokenKey);
+    if (!mapping) return document.createTextNode(`[${tokenKey}]`);
+
+    const span = document.createElement('span');
+    span.className = `pii-token pii-cat-${mapping.category}`;
+    span.dataset.token = tokenKey;
+    span.dataset.category = mapping.category;
+    span.contentEditable = 'false';
+    span.textContent = `${mapping.emoji}${tokenKey}`;
+    return span;
+  }
+
+  // --- Remove Token ---
+
+  removeToken(tokenKey) {
+    const mapping = this.tokenStore.getMappingByToken(tokenKey);
+    if (!mapping) return;
+
+    this.pushUndo();
+
+    // Find all spans with this tokenKey and replace with original text
+    const spans = this.editorEl.querySelectorAll(
+      `.pii-token[data-token="${CSS.escape(tokenKey)}"]`
+    );
+
+    spans.forEach(span => {
+      const textNode = document.createTextNode(mapping.original);
+      // Remove flanking zero-width spaces
+      const prev = span.previousSibling;
+      const next = span.nextSibling;
+      if (prev && prev.nodeType === Node.TEXT_NODE && prev.textContent === '\u200B') {
+        prev.remove();
+      }
+      if (next && next.nodeType === Node.TEXT_NODE && next.textContent === '\u200B') {
+        next.remove();
+      }
+      span.replaceWith(textNode);
+    });
+
+    this.tokenStore.removeMapping(tokenKey);
+    this._fireUpdate();
+  }
+
+  // --- Undo ---
+
+  pushUndo() {
+    const snapshot = {
+      html: this.editorEl.innerHTML,
+      store: this.tokenStore.serialize(),
+    };
+    if (this.undoStack.length >= MAX_UNDO) this.undoStack.shift();
+    this.undoStack.push(snapshot);
+  }
+
+  undo() {
+    const snapshot = this.undoStack.pop();
+    if (!snapshot) return false;
+
+    this.editorEl.innerHTML = snapshot.html;
+    this.tokenStore.deserialize(snapshot.store);
+    this._fireUpdate();
+    return true;
+  }
+
+  // --- Highlight System ---
+
+  _setupHover() {
+    this.editorEl.addEventListener('mouseover', (e) => {
+      const tokenSpan = e.target.closest('.pii-token');
+      if (!tokenSpan) return;
+      this.highlightToken(tokenSpan.dataset.token);
+    });
+
+    this.editorEl.addEventListener('mouseout', (e) => {
+      const tokenSpan = e.target.closest('.pii-token');
+      if (!tokenSpan) return;
+      this.unhighlightAll();
+    });
+  }
+
+  highlightToken(tokenKey) {
+    this.unhighlightAll();
+    // Highlight in editor
+    this.editorEl.querySelectorAll(
+      `.pii-token[data-token="${CSS.escape(tokenKey)}"]`
+    ).forEach(s => s.classList.add('highlighted'));
+    // Highlight in tables
+    document.querySelectorAll(
+      `tr[data-token="${CSS.escape(tokenKey)}"]`
+    ).forEach(r => r.classList.add('highlighted'));
+  }
+
+  unhighlightAll() {
+    document.querySelectorAll('.highlighted').forEach(el =>
+      el.classList.remove('highlighted')
+    );
+  }
+
+  // --- Keyboard ---
+
+  _setupKeyboard() {
+    this.editorEl.addEventListener('keydown', (e) => {
+      // Ctrl+Z / Cmd+Z — custom undo
+      if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        this.undo();
+      }
+    });
+  }
+
+  // --- Content Serialization ---
+
+  getPlainTextWithTokens() {
+    return this._serializeNode(this.editorEl);
+  }
+
+  _serializeNode(node) {
+    let result = '';
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        // Skip zero-width spaces
+        const text = child.textContent.replace(/\u200B/g, '');
+        result += text;
+      } else if (child.nodeType === Node.ELEMENT_NODE) {
+        if (child.classList && child.classList.contains('pii-token')) {
+          result += `[${child.dataset.token}]`;
+        } else if (child.tagName === 'BR') {
+          result += '\n';
+        } else if (child.tagName === 'P' || child.tagName === 'DIV') {
+          const inner = this._serializeNode(child);
+          if (inner) result += inner + '\n';
+        } else {
+          result += this._serializeNode(child);
+        }
+      }
+    }
+    return result;
+  }
+
+  // --- Utility ---
+
+  isEmpty() {
+    const text = this.editorEl.textContent.replace(/\u200B/g, '').trim();
+    return text.length === 0 && this.editorEl.querySelectorAll('.pii-token').length === 0;
+  }
+
+  clear() {
+    this.pushUndo();
+    this.editorEl.innerHTML = '';
+    this._fireUpdate();
+  }
+
+  _fireUpdate() {
+    if (this.onUpdate) this.onUpdate();
+  }
+}
+
+app.EditorController = EditorController;
+
+})(window.SafePrompt = window.SafePrompt || {});
+
+// ========================================
+// UnmaskController — unmasking tab logic
+// ========================================
+(function(app) {
+'use strict';
+
+var CATEGORIES = app.CATEGORIES;
+
+// Match [Name 1], [Name1], [name 1], [NAME 1] etc.
+const TOKEN_RE = /\[(Name|Phone|Email|Address|ID|Other)\s*(\d+)\]/gi;
+
+// Map lowercase category to proper label used in tokenKey
+const LABEL_MAP = {};
+for (const [key, cat] of Object.entries(CATEGORIES)) {
+  LABEL_MAP[key] = cat.label; // name → "Name", id → "ID", etc.
+}
+
+// Tags safe to keep from clipboard HTML
+const ALLOWED_TAGS = new Set([
+  'P', 'DIV', 'SPAN', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'DEL',
+  'SUB', 'SUP', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
+  'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD', 'CAPTION', 'COLGROUP', 'COL',
+  'UL', 'OL', 'LI', 'DL', 'DT', 'DD',
+  'BLOCKQUOTE', 'PRE', 'CODE', 'A', 'HR',
+]);
+
+// Elements to remove entirely (with children)
+const REMOVE_ENTIRELY = new Set([
+  'SCRIPT', 'STYLE', 'LINK', 'META', 'IFRAME', 'OBJECT', 'EMBED',
+  'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'NOSCRIPT',
+]);
+
+function escapeHTML(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+class UnmaskController {
+  constructor(editorEl, tokenStore) {
+    this.editorEl = editorEl;
+    this.tokenStore = tokenStore;
+    this.resolved = [];
+    this.unresolved = [];
+    this.unused = [];
+    this.onUpdate = null;
+    this._rendering = false;
+    this._setupPaste();
+    this._setupInput();
+    this._setupHover();
+  }
+
+  _setupPaste() {
+    this.editorEl.addEventListener('paste', (e) => {
+      e.preventDefault();
+
+      // Prefer text/html to preserve formatting (tables, lists, bold)
+      const html = e.clipboardData.getData('text/html');
+      if (html) {
+        this._pasteHTML(html);
+        return;
+      }
+
+      // Fallback to plain text
+      const text = e.clipboardData.getData('text/plain');
+      if (text) this._pasteText(text);
+    });
+  }
+
+  _setupInput() {
+    let timer;
+    this.editorEl.addEventListener('input', () => {
+      // Skip input events triggered by our own innerHTML changes
+      if (this._rendering) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => this.reparse(), 800);
+    });
+  }
+
+  _setupHover() {
+    this.editorEl.addEventListener('mouseover', (e) => {
+      const el = e.target.closest('[data-token]');
+      if (!el) return;
+      this._highlightToken(el.dataset.token);
+    });
+
+    this.editorEl.addEventListener('mouseout', (e) => {
+      const el = e.target.closest('[data-token]');
+      if (!el) return;
+      this._unhighlightAll();
+    });
+  }
+
+  // --- Paste HTML: sanitize, replace tokens in text nodes ---
+
+  _pasteHTML(rawHTML) {
+    this._rendering = true;
+    this.resolved = [];
+    this.unresolved = [];
+
+    const doc = new DOMParser().parseFromString(rawHTML, 'text/html');
+    this._sanitize(doc.body);
+    this._replaceTokensInDOM(doc.body);
+    this._computeUnused();
+
+    this.editorEl.innerHTML = doc.body.innerHTML;
+
+    setTimeout(() => { this._rendering = false; }, 50);
+    this._fireUpdate();
+  }
+
+  // --- Paste plain text: escape, convert newlines, replace tokens ---
+
+  _pasteText(text) {
+    this._rendering = true;
+    this.resolved = [];
+    this.unresolved = [];
+
+    this.editorEl.innerHTML = escapeHTML(text).replace(/\n/g, '<br>');
+    this._replaceTokensInDOM(this.editorEl);
+    this._computeUnused();
+
+    setTimeout(() => { this._rendering = false; }, 50);
+    this._fireUpdate();
+  }
+
+  /**
+   * Sanitize parsed HTML: remove dangerous elements/attributes,
+   * unwrap non-whitelisted tags (keep their children).
+   */
+  _sanitize(root) {
+    const toRemove = [];
+    const toUnwrap = [];
+
+    const walk = (node) => {
+      for (const child of [...node.childNodes]) {
+        if (child.nodeType !== Node.ELEMENT_NODE) continue;
+
+        if (REMOVE_ENTIRELY.has(child.tagName)) {
+          toRemove.push(child);
+          continue;
+        }
+
+        if (!ALLOWED_TAGS.has(child.tagName)) {
+          toUnwrap.push(child);
+          // Still walk children before unwrapping
+          walk(child);
+          continue;
+        }
+
+        // Strip all attributes except safe structural ones
+        const keep = new Set(['href', 'colspan', 'rowspan']);
+        for (const attr of [...child.attributes]) {
+          const name = attr.name.toLowerCase();
+          if (keep.has(name)) {
+            // Sanitize javascript: URLs
+            if (name === 'href' && /^\s*javascript\s*:/i.test(attr.value)) {
+              child.removeAttribute(attr.name);
+            }
+          } else {
+            child.removeAttribute(attr.name);
+          }
+        }
+
+        walk(child);
+      }
+    };
+
+    walk(root);
+
+    // Remove dangerous elements entirely
+    toRemove.forEach(el => el.remove());
+
+    // Unwrap non-whitelisted elements (keep children)
+    toUnwrap.forEach(el => {
+      while (el.firstChild) {
+        el.parentNode.insertBefore(el.firstChild, el);
+      }
+      el.remove();
+    });
+  }
+
+  /**
+   * Walk text nodes within root, find [Token N] patterns,
+   * replace with resolved/unresolved spans.
+   */
+  _replaceTokensInDOM(root) {
+    let found = true;
+    while (found) {
+      found = false;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        // Skip nodes already inside our token spans
+        if (node.parentElement?.closest('.resolved-pii, .unresolved-pii')) continue;
+
+        const text = node.textContent;
+        const regex = new RegExp(TOKEN_RE.source, TOKEN_RE.flags);
+        const match = regex.exec(text);
+        if (!match) continue;
+
+        const before = text.slice(0, match.index);
+        const after = text.slice(match.index + match[0].length);
+
+        const catKey = match[1].toLowerCase();
+        const index = match[2];
+        const label = LABEL_MAP[catKey] || match[1];
+        const tokenKey = `${label} ${index}`;
+        const mapping = this.tokenStore.getMappingByToken(tokenKey);
+
+        const span = document.createElement('span');
+        if (mapping) {
+          this.resolved.push({
+            tokenKey,
+            category: catKey,
+            original: mapping.original,
+            emoji: mapping.emoji,
+          });
+          span.className = 'resolved-pii';
+          span.dataset.token = tokenKey;
+          span.title = `[${tokenKey}]`;
+          span.textContent = mapping.original;
+        } else {
+          const emoji = CATEGORIES[catKey]?.emoji || '🏷️';
+          this.unresolved.push({ tokenKey, category: catKey, emoji });
+          span.className = 'unresolved-pii';
+          span.dataset.token = tokenKey;
+          span.textContent = `[${tokenKey}]`;
+        }
+
+        const parent = node.parentNode;
+        if (before) parent.insertBefore(document.createTextNode(before), node);
+        parent.insertBefore(span, node);
+        if (after) parent.insertBefore(document.createTextNode(after), node);
+        parent.removeChild(node);
+
+        found = true;
+        break; // Restart walker — DOM changed
+      }
+    }
+  }
+
+  /**
+   * Re-parse current editor content. Unwraps existing token spans
+   * back to text, then re-runs token replacement.
+   * Preserves HTML structure (tables, lists, formatting).
+   */
+  reparse() {
+    if (this._rendering) return;
+    if (!this.editorEl.textContent.trim()) {
+      this.resolved = [];
+      this.unresolved = [];
+      this.unused = [];
+      this._fireUpdate();
+      return;
+    }
+
+    this._rendering = true;
+    this.resolved = [];
+    this.unresolved = [];
+
+    // Unwrap existing token spans back to [TokenKey] text
+    this.editorEl.querySelectorAll('.resolved-pii').forEach(span => {
+      const tokenKey = span.dataset.token;
+      const text = document.createTextNode(tokenKey ? `[${tokenKey}]` : span.textContent);
+      span.parentNode.replaceChild(text, span);
+    });
+    this.editorEl.querySelectorAll('.unresolved-pii').forEach(span => {
+      const text = document.createTextNode(span.textContent);
+      span.parentNode.replaceChild(text, span);
+    });
+
+    // Merge adjacent text nodes
+    this.editorEl.normalize();
+
+    // Re-find and replace tokens
+    this._replaceTokensInDOM(this.editorEl);
+    this._computeUnused();
+
+    setTimeout(() => { this._rendering = false; }, 50);
+    this._fireUpdate();
+  }
+
+  /**
+   * Compute which dictionary tokens were NOT used in the LLM response.
+   * Must be called after _replaceTokensInDOM (which populates this.resolved).
+   */
+  _computeUnused() {
+    const usedKeys = new Set(this.resolved.map(r => r.tokenKey));
+    this.unused = [];
+    for (const mapping of this.tokenStore.getAllMappings()) {
+      if (!usedKeys.has(mapping.tokenKey)) {
+        this.unused.push({
+          tokenKey: mapping.tokenKey,
+          category: mapping.category,
+          original: mapping.original,
+          emoji: mapping.emoji,
+        });
+      }
+    }
+  }
+
+  getResolved() {
+    return this.resolved;
+  }
+
+  getUnresolved() {
+    return this.unresolved;
+  }
+
+  getUnused() {
+    return this.unused;
+  }
+
+  _highlightToken(tokenKey) {
+    this._unhighlightAll();
+    this.editorEl.querySelectorAll(
+      `[data-token="${CSS.escape(tokenKey)}"]`
+    ).forEach(s => s.classList.add('highlighted'));
+    document.querySelectorAll(
+      `tr[data-token="${CSS.escape(tokenKey)}"]`
+    ).forEach(r => r.classList.add('highlighted'));
+  }
+
+  _unhighlightAll() {
+    document.querySelectorAll('.highlighted').forEach(el =>
+      el.classList.remove('highlighted')
+    );
+  }
+
+  isEmpty() {
+    return this.editorEl.textContent.trim().length === 0;
+  }
+
+  clear() {
+    this._rendering = true;
+    this.editorEl.innerHTML = '';
+    this.resolved = [];
+    this.unresolved = [];
+    this.unused = [];
+    setTimeout(() => { this._rendering = false; }, 50);
+    this._fireUpdate();
+  }
+
+  _fireUpdate() {
+    if (this.onUpdate) this.onUpdate();
+  }
+}
+
+app.UnmaskController = UnmaskController;
+
+})(window.SafePrompt = window.SafePrompt || {});
+
+// ========================================
+// ClipboardManager — copy interception
+// ========================================
+(function(app) {
+'use strict';
+
+class ClipboardManager {
+  constructor(editorEl) {
+    this.editorEl = editorEl;
+    this._setup();
+  }
+
+  _setup() {
+    this.editorEl.addEventListener('copy', (e) => this._handleCopy(e));
+    this.editorEl.addEventListener('cut', (e) => {
+      this._handleCopy(e);
+      const sel = window.getSelection();
+      if (!sel.isCollapsed) sel.deleteFromDocument();
+    });
+  }
+
+  _handleCopy(e) {
+    e.preventDefault();
+    const sel = window.getSelection();
+    if (sel.isCollapsed) return;
+
+    const range = sel.getRangeAt(0);
+    const fragment = range.cloneContents();
+    const tempDiv = document.createElement('div');
+    tempDiv.appendChild(fragment);
+
+    // Replace token spans with [Category N] text
+    tempDiv.querySelectorAll('.pii-token').forEach(span => {
+      const tokenKey = span.dataset.token;
+      span.replaceWith(document.createTextNode(`[${tokenKey}]`));
+    });
+
+    // Strip detection highlights
+    tempDiv.querySelectorAll('mark.detected').forEach(mark => {
+      mark.replaceWith(...mark.childNodes);
+    });
+
+    // Remove zero-width spaces
+    const plainText = tempDiv.textContent.replace(/\u200B/g, '');
+    const htmlText = tempDiv.innerHTML;
+
+    e.clipboardData.setData('text/plain', plainText);
+    e.clipboardData.setData('text/html', htmlText);
+  }
+
+  /**
+   * Copy entire editor content with tokens as [Category N].
+   * Used by the toolbar "Copy" button.
+   */
+  async copyAll(serializeFn) {
+    const text = serializeFn();
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (err) {
+      // Fallback for non-HTTPS
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      textarea.remove();
+      return true;
+    }
+  }
+}
+
+app.ClipboardManager = ClipboardManager;
+
+})(window.SafePrompt = window.SafePrompt || {});
+
+// ========================================
+// Safe Prompt — Application Entry Point
+// ========================================
+(function(app) {
+'use strict';
+
+var TokenStore = app.TokenStore;
+var EditorController = app.EditorController;
+var ClipboardManager = app.ClipboardManager;
+var PIIDetector = app.PIIDetector;
+var UnmaskController = app.UnmaskController;
+var initLang = app.initLang;
+var getLang = app.getLang;
+var setLang = app.setLang;
+var t = app.t;
+
+// --- i18n init ---
+initLang();
+
+// --- DOM References ---
+const editorMaskEl   = document.getElementById('editor-mask');
+const editorUnmaskEl = document.getElementById('editor-unmask');
+const tableMaskEl    = document.getElementById('table-mask');
+const tableUnmaskResolvedEl   = document.getElementById('table-unmask-resolved');
+const tableUnmaskUnusedEl    = document.getElementById('table-unmask-unused');
+const tableUnmaskUnresolvedEl = document.getElementById('table-unmask-unresolved');
+const panelMaskEl    = document.getElementById('panel-mask');
+const panelUnmaskEl  = document.getElementById('panel-unmask');
+const mappingCountEl = document.getElementById('mapping-count');
+
+const btnDetect = document.getElementById('btn-detect');
+const btnApply  = document.getElementById('btn-apply');
+const btnCopy   = document.getElementById('btn-copy');
+const btnUndo   = document.getElementById('btn-undo');
+const btnNewTask  = document.getElementById('btn-new-task');
+const btnClearTab = document.getElementById('btn-clear-tab');
+const btnLang     = document.getElementById('btn-lang');
+
+const catButtons = document.querySelectorAll('.cat-btn');
+const tabs       = document.querySelectorAll('.tab');
+
+// --- State ---
+let activeTab = 'mask';
+let hasDetections = false;
+
+// --- Prevent toolbar buttons from stealing editor focus/selection ---
+document.querySelectorAll('.toolbar button, .tab, .btn-clear-tab, .lang-toggle').forEach(btn => {
+  btn.addEventListener('mousedown', (e) => e.preventDefault());
+});
+
+// --- Initialize Modules ---
+const store = new TokenStore();
+store.loadFromStorage();
+
+const maskEditor = new EditorController(editorMaskEl, store);
+const clipboard  = new ClipboardManager(editorMaskEl);
+const detector   = new PIIDetector(editorMaskEl);
+const unmask     = new UnmaskController(editorUnmaskEl, store);
+
+// --- Callbacks ---
+store.onChange = () => {
+  store.saveToStorage();
+};
+
+maskEditor.onUpdate = () => {
+  renderMaskTable();
+  updateMappingCount();
+};
+
+unmask.onUpdate = () => {
+  renderUnmaskTables();
+};
+
+// --- Language Toggle ---
+function applyLang() {
+  const lang = getLang();
+  btnLang.textContent = lang === 'ru' ? 'EN' : 'RU';
+
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.dataset.i18n;
+    const text = t(key);
+    if (text) el.textContent = text;
+  });
+
+  // Update placeholders
+  document.querySelectorAll('[data-placeholder-key]').forEach(el => {
+    el.dataset.placeholder = t(el.dataset.placeholderKey);
+  });
+
+  // Re-render tables with new language
+  renderMaskTable();
+  renderUnmaskTables();
+  updateMappingCount();
+}
+
+btnLang.addEventListener('click', () => {
+  setLang(getLang() === 'ru' ? 'en' : 'ru');
+  applyLang();
+});
+
+// --- Category Buttons ---
+catButtons.forEach(btn => {
+  btn.addEventListener('click', () => {
+    const category = btn.dataset.category;
+
+    // If user has a selection in the editor, tokenize it with this category
+    const sel = window.getSelection();
+    if (!sel.isCollapsed && editorMaskEl.contains(sel.anchorNode) && activeTab === 'mask') {
+      const text = sel.toString().trim();
+      if (text.length > 0) {
+        maskEditor.activeCategory = category;
+        maskEditor.tokenizeSelection();
+      }
+    }
+
+    // Update active category
+    maskEditor.activeCategory = category;
+    catButtons.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+});
+
+// --- Tab Switching ---
+tabs.forEach(tab => {
+  tab.addEventListener('click', () => {
+    activeTab = tab.dataset.tab;
+    tabs.forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+
+    editorMaskEl.style.display   = activeTab === 'mask'   ? '' : 'none';
+    editorUnmaskEl.style.display = activeTab === 'unmask' ? '' : 'none';
+    panelMaskEl.style.display    = activeTab === 'mask'   ? '' : 'none';
+    panelUnmaskEl.style.display  = activeTab === 'unmask' ? '' : 'none';
+
+    // Disable mask-only buttons on unmask tab
+    const maskOnly = [btnDetect, btnApply, btnUndo];
+    maskOnly.forEach(b => { b.disabled = activeTab === 'unmask'; });
+
+    updateMappingCount();
+  });
+});
+
+// --- Action Buttons ---
+
+// Auto-detect
+btnDetect.addEventListener('click', () => {
+  detector.clearHighlights();
+  hasDetections = false;
+
+  const results = detector.detect();
+  if (results.length > 0) {
+    detector.highlightDetected(results);
+    hasDetections = true;
+    btnApply.disabled = false;
+    showToast(t('toastDetected')(results.length));
+  } else {
+    btnApply.disabled = true;
+    showToast(t('toastNoDetect'));
+  }
+});
+
+// Apply detected
+btnApply.addEventListener('click', () => {
+  if (!hasDetections) return;
+
+  maskEditor.pushUndo();
+
+  const marks = editorMaskEl.querySelectorAll('mark.detected');
+  const marksArray = [...marks].reverse();
+  let count = 0;
+
+  for (const mark of marksArray) {
+    const category = mark.dataset.detectedCategory;
+    const text = mark.textContent;
+    const tokenKey = store.addMapping(category, text);
+    if (!tokenKey) continue;
+
+    const span = maskEditor.createTokenSpan(tokenKey);
+    const zwsBefore = document.createTextNode('\u200B');
+    const zwsAfter = document.createTextNode('\u200B');
+
+    mark.replaceWith(zwsBefore, span, zwsAfter);
+    count++;
+  }
+
+  hasDetections = false;
+  btnApply.disabled = true;
+  maskEditor._fireUpdate();
+  showToast(t('toastApplied')(count));
+});
+
+// Copy
+btnCopy.addEventListener('click', async () => {
+  let text;
+
+  if (activeTab === 'mask') {
+    text = maskEditor.getPlainTextWithTokens();
+  } else {
+    text = editorUnmaskEl.textContent;
+  }
+
+  if (!text || !text.trim()) {
+    showToast(t('toastNothing'));
+    return;
+  }
+
+  await clipboard.copyAll(() => text);
+  showToast(t('toastCopied'));
+});
+
+// Undo
+btnUndo.addEventListener('click', () => {
+  if (activeTab === 'mask') {
+    if (maskEditor.undo()) {
+      showToast(t('toastUndone'));
+    }
+  }
+});
+
+// Clear Tab (clears only the active editor, preserves dictionary)
+btnClearTab.addEventListener('click', () => {
+  if (activeTab === 'mask') {
+    if (!maskEditor.isEmpty()) {
+      maskEditor.clear();
+      detector.clearHighlights();
+      hasDetections = false;
+      btnApply.disabled = true;
+      showToast(t('toastCleared'));
+    }
+  } else {
+    unmask.clear();
+    showToast(t('toastCleared'));
+  }
+});
+
+// New Task (full reset: both editors, dictionary, localStorage)
+btnNewTask.addEventListener('click', () => {
+  if (!confirm(t('confirmNewTask'))) return;
+  maskEditor.clear();
+  unmask.clear();
+  store.clear();
+  store.clearStorage();
+  detector.clearHighlights();
+  hasDetections = false;
+  btnApply.disabled = true;
+  renderMaskTable();
+  showToast(t('toastNewTask'));
+});
+
+// Global Ctrl+Z (when editor not focused)
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+    if (activeTab === 'mask' && document.activeElement !== editorMaskEl) {
+      e.preventDefault();
+      maskEditor.undo();
+    }
+  }
+});
+
+// --- Table Rendering ---
+
+function escapeHTML(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function renderMaskTable() {
+  const tbody = tableMaskEl.querySelector('tbody');
+  const mappings = store.getAllMappings();
+
+  if (mappings.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="4" class="table-empty">${escapeHTML(t('emptyMask'))}</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = '';
+
+  for (const m of mappings) {
+    const tr = document.createElement('tr');
+    tr.dataset.token = m.tokenKey;
+    tr.className = `row-${m.category}`;
+
+    tr.innerHTML = `
+      <td class="col-emoji">${m.emoji}</td>
+      <td class="col-token">[${escapeHTML(m.tokenKey)}]</td>
+      <td class="col-original" title="${escapeHTML(m.original)}">${escapeHTML(m.original)}</td>
+      <td class="col-actions">
+        <button class="btn-delete" title="${escapeHTML(t('btnDeleteTitle'))}">🗑️</button>
+      </td>
+    `;
+
+    tr.addEventListener('mouseenter', () => {
+      maskEditor.highlightToken(m.tokenKey);
+      tr.classList.add('highlighted');
+    });
+    tr.addEventListener('mouseleave', () => {
+      maskEditor.unhighlightAll();
+    });
+
+    tr.querySelector('.btn-delete').addEventListener('click', () => {
+      maskEditor.removeToken(m.tokenKey);
+    });
+
+    tbody.appendChild(tr);
+  }
+}
+
+function renderUnmaskTables() {
+  const resolvedTbody = tableUnmaskResolvedEl.querySelector('tbody');
+  const unusedTbody = tableUnmaskUnusedEl.querySelector('tbody');
+  const unresolvedTbody = tableUnmaskUnresolvedEl.querySelector('tbody');
+  const resolved = unmask.getResolved();
+  const unused = unmask.getUnused();
+  const unresolved = unmask.getUnresolved();
+  const empty = unmask.isEmpty();
+
+  // --- Resolved (used by LLM) ---
+  if (empty) {
+    resolvedTbody.innerHTML = `<tr><td colspan="4" class="table-empty">${escapeHTML(t('emptyUnmask'))}</td></tr>`;
+  } else if (resolved.length === 0) {
+    resolvedTbody.innerHTML = `<tr><td colspan="4" class="table-empty">—</td></tr>`;
+  } else {
+    resolvedTbody.innerHTML = '';
+    const seen = new Set();
+    for (const entry of resolved) {
+      if (seen.has(entry.tokenKey)) continue;
+      seen.add(entry.tokenKey);
+
+      const tr = document.createElement('tr');
+      tr.dataset.token = entry.tokenKey;
+      tr.className = `row-${entry.category}`;
+      tr.innerHTML = `
+        <td class="col-emoji">${entry.emoji}</td>
+        <td class="col-token">[${escapeHTML(entry.tokenKey)}]</td>
+        <td class="col-original" title="${escapeHTML(entry.original)}">${escapeHTML(entry.original)}</td>
+        <td class="col-actions"></td>
+      `;
+      tr.addEventListener('mouseenter', () => {
+        unmask._highlightToken(entry.tokenKey);
+        tr.classList.add('highlighted');
+      });
+      tr.addEventListener('mouseleave', () => {
+        unmask._unhighlightAll();
+      });
+      resolvedTbody.appendChild(tr);
+    }
+  }
+
+  // --- Unused (in dictionary but LLM didn't use) ---
+  if (empty) {
+    unusedTbody.innerHTML = `<tr><td colspan="4" class="table-empty">—</td></tr>`;
+  } else if (unused.length === 0) {
+    unusedTbody.innerHTML = `<tr><td colspan="4" class="table-empty">${escapeHTML(t('allUsed'))}</td></tr>`;
+  } else {
+    unusedTbody.innerHTML = '';
+    for (const entry of unused) {
+      const tr = document.createElement('tr');
+      tr.dataset.token = entry.tokenKey;
+      tr.className = `row-${entry.category} unresolved`;
+      tr.innerHTML = `
+        <td class="col-emoji">${entry.emoji}</td>
+        <td class="col-token">[${escapeHTML(entry.tokenKey)}]</td>
+        <td class="col-original" title="${escapeHTML(entry.original)}">${escapeHTML(entry.original)}</td>
+        <td class="col-actions"></td>
+      `;
+      unusedTbody.appendChild(tr);
+    }
+  }
+
+  // --- Unresolved (in LLM response but not in our dictionary) ---
+  if (empty) {
+    unresolvedTbody.innerHTML = `<tr><td colspan="4" class="table-empty">—</td></tr>`;
+  } else if (unresolved.length === 0) {
+    unresolvedTbody.innerHTML = `<tr><td colspan="4" class="table-empty">${escapeHTML(t('noUnknown'))}</td></tr>`;
+  } else {
+    unresolvedTbody.innerHTML = '';
+    const seen = new Set();
+    for (const entry of unresolved) {
+      if (seen.has(entry.tokenKey)) continue;
+      seen.add(entry.tokenKey);
+
+      const tr = document.createElement('tr');
+      tr.dataset.token = entry.tokenKey;
+      tr.className = `row-${entry.category} unresolved`;
+      tr.innerHTML = `
+        <td class="col-emoji">${entry.emoji}</td>
+        <td class="col-token">[${escapeHTML(entry.tokenKey)}]</td>
+        <td class="col-original"><em>${escapeHTML(t('noMapping'))}</em></td>
+        <td class="col-actions"></td>
+      `;
+      tr.addEventListener('mouseenter', () => {
+        unmask._highlightToken(entry.tokenKey);
+        tr.classList.add('highlighted');
+      });
+      tr.addEventListener('mouseleave', () => {
+        unmask._unhighlightAll();
+      });
+      unresolvedTbody.appendChild(tr);
+    }
+  }
+}
+
+function updateMappingCount() {
+  if (activeTab === 'mask') {
+    const count = store.getCount();
+    mappingCountEl.textContent = t('entries')(count);
+  }
+}
+
+// --- Toast Notifications ---
+
+let toastEl = null;
+let toastTimeout = null;
+
+function showToast(message) {
+  if (!toastEl) {
+    toastEl = document.createElement('div');
+    toastEl.className = 'toast';
+    document.body.appendChild(toastEl);
+  }
+
+  toastEl.textContent = message;
+  toastEl.classList.add('show');
+
+  if (toastTimeout) clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => {
+    toastEl.classList.remove('show');
+  }, 1800);
+}
+
+// --- Initial Render ---
+applyLang();
+
+})(window.SafePrompt = window.SafePrompt || {});
+
+  </script>
+</body>
+</html>

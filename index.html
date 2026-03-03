@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Безопасный промт</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 data-i18n="title">Безопасный промт</h1>
+      <span class="app-subtitle" data-i18n="subtitle">маскировка персональных данных перед отправкой в LLM</span>
+      <button class="lang-toggle" id="btn-lang" title="Switch language">EN</button>
+    </header>
+
+    <main class="app-main">
+      <section class="left-panel">
+        <div class="toolbar">
+          <div class="toolbar-row action-buttons">
+            <button class="action-btn" id="btn-detect" data-i18n="btnDetect">⚡ Найти</button>
+            <button class="action-btn" id="btn-apply" data-i18n="btnApply" disabled>✅ Применить</button>
+            <div class="toolbar-separator"></div>
+            <button class="action-btn" id="btn-copy" data-i18n="btnCopy">📋 Копировать</button>
+            <button class="action-btn" id="btn-undo" data-i18n="btnUndo">↩️ Отменить</button>
+            <button class="action-btn btn-danger" id="btn-new-task" data-i18n="btnNewTask">🆕 Новое</button>
+          </div>
+          <div class="toolbar-row category-buttons">
+            <span class="toolbar-label" data-i18n="typeLabel">Тип:</span>
+            <button class="cat-btn active" data-category="name" data-i18n="catName">👤 Имя</button>
+            <button class="cat-btn" data-category="phone" data-i18n="catPhone">📞 Телефон</button>
+            <button class="cat-btn" data-category="email" data-i18n="catEmail">📧 Email</button>
+            <button class="cat-btn" data-category="address" data-i18n="catAddress">🏠 Адрес</button>
+            <button class="cat-btn" data-category="id" data-i18n="catId">🔢 Документ</button>
+            <button class="cat-btn" data-category="other" data-i18n="catOther">🏷️ Другое</button>
+          </div>
+        </div>
+
+        <div class="tab-bar">
+          <button class="tab active" data-tab="mask" data-i18n="tabMask">🔒 Маскировка</button>
+          <button class="tab" data-tab="unmask" data-i18n="tabUnmask">🔓 Демаскировка</button>
+          <button class="btn-clear-tab" id="btn-clear-tab" title="Очистить редактор">🗑️</button>
+        </div>
+
+        <div class="editor-wrapper">
+          <div id="editor-mask" class="editor" contenteditable="true"
+               data-placeholder-key="placeholderMask"
+               data-placeholder="Вставьте или введите текст с персональными данными. Кликайте по словам или выделяйте фразы для замены на токены..."></div>
+          <div id="editor-unmask" class="editor" contenteditable="true" style="display:none"
+               data-placeholder-key="placeholderUnmask"
+               data-placeholder="Вставьте ответ LLM с токенами [Name 1], [Phone 1] и т.д. для восстановления исходных данных..."></div>
+        </div>
+      </section>
+
+      <section class="right-panel">
+        <!-- Mask tab: single table -->
+        <div id="panel-mask">
+          <div class="table-header">
+            <h2 data-i18n="tableTitle">📑 Словарь</h2>
+            <span class="mapping-count" id="mapping-count">0 записей</span>
+          </div>
+          <div id="table-mask" class="mapping-table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th class="col-emoji"></th>
+                  <th class="col-token" data-i18n="thToken">Токен</th>
+                  <th class="col-original" data-i18n="thOriginal">Оригинал</th>
+                  <th class="col-actions"></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Unmask tab: three tables -->
+        <div id="panel-unmask" style="display:none">
+          <div class="table-header">
+            <h2 data-i18n="tableTitleResolved">✅ Использованные</h2>
+          </div>
+          <div id="table-unmask-resolved" class="mapping-table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th class="col-emoji"></th>
+                  <th class="col-token" data-i18n="thToken">Токен</th>
+                  <th class="col-original" data-i18n="thOriginal">Оригинал</th>
+                  <th class="col-actions"></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="table-header table-header-second">
+            <h2 data-i18n="tableTitleUnused">💤 Не использованные</h2>
+          </div>
+          <div id="table-unmask-unused" class="mapping-table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th class="col-emoji"></th>
+                  <th class="col-token" data-i18n="thToken">Токен</th>
+                  <th class="col-original" data-i18n="thOriginal">Оригинал</th>
+                  <th class="col-actions"></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div class="table-header table-header-second">
+            <h2 data-i18n="tableTitleUnresolved">❓ Неизвестные</h2>
+          </div>
+          <div id="table-unmask-unresolved" class="mapping-table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th class="col-emoji"></th>
+                  <th class="col-token" data-i18n="thToken">Токен</th>
+                  <th class="col-original" data-i18n="thOriginal">Оригинал</th>
+                  <th class="col-actions"></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/tokenizer.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/detector.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/unmask.js"></script>
+  <script src="js/clipboard.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
